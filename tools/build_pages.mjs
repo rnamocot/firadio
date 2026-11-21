@@ -9,16 +9,29 @@
 // hosts. The "Listen live" button opens the app on that station (/?station=<key>).
 //
 // Page addresses never change once given: data/page-slugs.json keeps station key -> slug (commit it).
+//
+// Indexing (AdSense "low value content"): a station or city page is only indexed and listed in sitemap.xml when it
+// has hand-written notes in data/station-notes.json / data/city-notes.json (keyed by page slug). The rest still
+// exist for visitors and links, but carry noindex,follow so Google doesn't judge the site by hundreds of near
+// identical template pages. Notes format:
+//   station-notes.json: { "<slug>": { "about": ["paragraph", ...], "callsign": "DZRH", "owner": "...", "since": "1939",
+//                         "format": "News and talk", "language": "Tagalog", "programs": [["Show", "Mon-Fri 5-8 AM", "optional note"], ...] } }
+//   city-notes.json:    { "<slug>": { "about": ["paragraph", ...] } }
+// Also builds /about/, /contact/ and /guides/ from tools/site_content.mjs.
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { about as aboutHtml, contact as contactHtml, GUIDES } from "./site_content.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.resolve(process.argv[2] || path.join(ROOT, "dist"));
 const SITE = "https://filradio.xyz";
 const SLUGS_FILE = path.join(ROOT, "data", "page-slugs.json");
 const TODAY = new Date().toISOString().slice(0, 10);
+const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, "data", f), "utf8")); } catch { return {}; } };
+const STATION_NOTES = readJson("station-notes.json");
+const CITY_NOTES = readJson("city-notes.json");
 
 // ----- Shared station rules (same code the app runs) -----
 const sandbox = { RegExp, Object, Math, String, Number, Array };
@@ -123,11 +136,13 @@ p.lead{margin:14px 0 0}.muted{color:var(--muted);font-size:14px}
 .list a b{font-size:15px}.list a span{font-size:13px;color:var(--muted)}.list a:hover{border-color:var(--sun)}
 .cities{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}.cities a{display:block;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);text-decoration:none;font-size:14px}
 footer{max-width:760px;margin:0 auto;padding:20px 16px 40px;font-size:13px;color:var(--muted)}footer a{color:var(--muted)}
+.prose ul:not([class]){padding-left:20px}.prose ul:not([class]) li{margin:6px 0}table{border-collapse:collapse;width:100%;margin:8px 0 4px;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--muted)}
+.facts th{width:38%;font-size:14px}.updated{font-size:13px;color:var(--muted);margin:0 0 10px}
 .fb-follow{display:inline-flex;align-items:center;gap:8px;padding:7px 16px 7px 7px;border-radius:999px;background:#1877f2;color:#fff !important;font-weight:800;font-size:14px;line-height:1.2;text-decoration:none;box-shadow:0 6px 16px -6px rgba(24,119,242,.6)}.fb-follow:hover{filter:brightness(1.08)}.fb-follow svg{width:26px;height:26px;flex:none}.fb-row{margin:18px 0;text-align:center}`;
 
 const PLAY_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>`;
 
-function page({ url, title, desc, body, jsonld, image }) {
+function page({ url, title, desc, body, jsonld, image, noindex }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -135,7 +150,7 @@ function page({ url, title, desc, body, jsonld, image }) {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}" />
-<link rel="canonical" href="${SITE}${url}" />
+<link rel="canonical" href="${SITE}${url}" />${noindex ? `\n<meta name="robots" content="noindex, follow" />` : ""}
 <meta name="theme-color" content="#10182B" />
 <link rel="icon" href="/icon.svg" type="image/svg+xml" />
 <meta property="og:type" content="website" />
@@ -150,12 +165,12 @@ function page({ url, title, desc, body, jsonld, image }) {
 </head>
 <body>
 <header class="top"><a href="/"><img src="/icon.svg" alt="" width="32" height="32" />FilRadio</a></header>
-<main>
+<main class="prose">
 ${body}
 </main>
 <p class="fb-row"><a class="fb-follow" href="https://www.facebook.com/filradio.xyz" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#fff"/><path fill="#1877f2" d="M13.4 24v-8.6h2.9l.4-3.4h-3.3V9.9c0-1 .3-1.6 1.7-1.6h1.7v-3a23 23 0 0 0-2.5-.1c-2.5 0-4.2 1.5-4.2 4.3V12H7.3v3.4h2.8V24h3.3Z"/></svg><span>Follow us on Facebook</span></a></p>
 <footer>FilRadio: free Philippine FM, AM and online radio on a map, for Pinoys at home and OFWs abroad.
-<a href="/">Open the radio map</a> · <a href="/stations/">All stations</a> · <a href="/games/">Free games</a> · <a href="/add-station.html">Add your station</a> · <a href="/sitemap.html">Sitemap</a> · <a href="/privacy.html">Privacy</a></footer>
+<a href="/">Open the radio map</a> · <a href="/stations/">All stations</a> · <a href="/guides/">Guides</a> · <a href="/games/">Free games</a> · <a href="/add-station.html">Add your station</a> · <a href="/about/">About</a> · <a href="/contact/">Contact</a> · <a href="/sitemap.html">Sitemap</a> · <a href="/privacy.html">Privacy</a></footer>
 <img src="https://chat.filradio.xyz/pv?p=${encodeURIComponent(url)}" alt="" width="1" height="1" referrerpolicy="origin" style="position:absolute;left:-9999px" />
 </body>
 </html>
@@ -188,6 +203,21 @@ for (const st of stations) {
   const near = cityPage.has(city) ? city.list.filter((x) => x !== st).slice(0, 12) : [];
   const similar = stations.filter((x) => x !== st && x.band === st.band && !near.includes(x) && (genres[0] ? x.tags.includes(genres[0]) : true))
     .sort((a, b) => b.votes - a.votes).slice(0, 8);
+  const notes = STATION_NOTES[st.slug];
+  st.indexed = !!(notes && notes.about && notes.about.length);
+  const factRows = [
+    ["Band", st.band === "Online" ? "Online only (no broadcast frequency)" : st.band],
+    st.freq ? ["Frequency", st.freq] : null,
+    notes?.callsign ? ["Call sign", notes.callsign] : null,
+    where ? ["Location", `${where}, Philippines`] : null,
+    notes?.owner ? ["Owner / network", notes.owner] : null,
+    notes?.since ? ["On air since", notes.since] : null,
+    notes?.format ? ["Format", notes.format] : null,
+    notes?.language ? ["Language", notes.language] : null,
+  ].filter(Boolean);
+  const notesHtml = st.indexed ? `
+<h2>About ${esc(st.name)}</h2>${notes.about.map((p) => `<p>${esc(p)}</p>`).join("")}
+${notes.programs?.length ? `<h2>Programs</h2><table><tr><th>Program</th><th>When (Philippine time)</th></tr>${notes.programs.map(([n, t, d]) => `<tr><td><b>${esc(n)}</b>${d ? `<br /><span class="muted">${esc(d)}</span>` : ""}</td><td>${esc(t || "")}</td></tr>`).join("")}</table>` : ""}` : "";
   const facts = [
     `<li class="${st.band}">${esc(st.band === "Online" ? "Online" : st.band)}${st.freq ? ` ${esc(st.freq)}` : ""}</li>`,
     where ? `<li>${esc(where)}</li>` : "",
@@ -203,6 +233,8 @@ ${st.logo ? `<img class="logo" src="${esc(st.logo)}" alt="${esc(st.name)} logo" 
 <p class="lead">${esc(st.name)} is ${st.band === "Online" ? "an online radio station" : `an ${st.band} radio station${st.freq ? ` on ${st.freq}` : ""}`}${where ? ` in ${esc(where)}` : " in the Philippines"}. Tap <b>Listen live</b> to play it free in your browser, on your phone or computer, at home or abroad. No app or sign-up needed.</p>
 ${st.site ? `<p class="muted">Station website: <a href="${esc(st.site)}" rel="nofollow noopener" target="_blank">${esc(st.site.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "").slice(0, 60))}</a></p>` : ""}
 </article>
+${notesHtml}
+${st.indexed ? `<h2>Station details</h2><table class="facts">${factRows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>` : ""}
 ${near.length ? `<h2>More radio stations in ${esc(where)}</h2><ul class="list">${near.map(card).join("")}</ul>` : ""}
 ${similar.length ? `<h2>Similar ${esc(bandLabel(st))} stations</h2><ul class="list">${similar.map(card).join("")}</ul>` : ""}
 <p class="muted" style="margin-top:28px"><a href="/stations/">Browse all Philippine radio stations</a></p>`;
@@ -216,7 +248,7 @@ ${similar.length ? `<h2>Similar ${esc(bandLabel(st))} stations</h2><ul class="li
       crumbs(trail),
     ],
   };
-  write(`station/${st.slug}`, page({ url: `/station/${st.slug}/`, title, desc, body, jsonld }));
+  write(`station/${st.slug}`, page({ url: `/station/${st.slug}/`, title, desc, body, jsonld, noindex: !st.indexed }));
 }
 
 // ----- City pages -----
@@ -226,9 +258,12 @@ for (const city of cities) {
   const desc = `Listen to ${city.list.length} radio stations from ${city.name} live and free: ${city.list.slice(0, 3).map((s) => s.name).join(", ")} and more. FM, AM and online radio on FilRadio.`;
   const trail = [["FilRadio", "/"], ["Stations", "/stations/"], [`${city.name} radio`, `/city/${city.slug}/`]];
   const others = cities.filter((c) => c !== city).slice(0, 24);
+  const cnotes = CITY_NOTES[city.slug];
+  city.indexed = !!(cnotes && cnotes.about && cnotes.about.length);
   const body = `${crumbHtml(trail)}
 <h1>${esc(city.name)} radio stations, live</h1>
 <p>${city.list.length} stations from ${esc(city.name)}${fm || am ? ` (${[fm && `${fm} FM`, am && `${am} AM`].filter(Boolean).join(", ")})` : ""} you can play free on FilRadio, anywhere in the world. Tap a station, then <b>Listen live</b>.</p>
+${city.indexed ? cnotes.about.map((p) => `<p>${esc(p)}</p>`).join("") : ""}
 <ul class="list">${city.list.map(card).join("")}</ul>
 <a class="play" href="/" >${PLAY_ICON}Open the radio map</a>
 <h2>Radio in other places</h2><ul class="cities">${others.map((c) => `<li><a href="/city/${c.slug}/">${esc(c.name)}</a></li>`).join("")}</ul>`;
@@ -236,7 +271,7 @@ for (const city of cities) {
     { "@type": "CollectionPage", name: `${city.name} radio stations`, url: `${SITE}/city/${city.slug}/`,
       mainEntity: { "@type": "ItemList", itemListElement: city.list.map((s, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE}/station/${s.slug}/`, name: s.name })) } },
     crumbs(trail)] };
-  write(`city/${city.slug}`, page({ url: `/city/${city.slug}/`, title, desc, body, jsonld }));
+  write(`city/${city.slug}`, page({ url: `/city/${city.slug}/`, title, desc, body, jsonld, noindex: !city.indexed }));
 }
 
 // ----- Hub -----
@@ -315,6 +350,48 @@ for (const g of GAMES) {
   gamePages.unshift("/games/");
 }
 
+// ----- About, contact and guides (hand-written, see tools/site_content.mjs) -----
+const infoPages = ["/about/", "/contact/", "/guides/"];
+{
+  const n = { stations: stations.length, fm: stations.filter((s) => s.band === "FM").length, am: stations.filter((s) => s.band === "AM").length,
+    online: stations.filter((s) => s.band === "Online").length, cities: cities.length, games: GAMES.length };
+  const org = { "@type": "Organization", name: "FilRadio", url: SITE, logo: `${SITE}/icon.svg`, sameAs: ["https://www.facebook.com/filradio.xyz"],
+    email: "zendzdev@gmail.com" };
+  let trail = [["FilRadio", "/"], ["About", "/about/"]];
+  write("about", page({ url: "/about/", title: "About FilRadio: Free Philippine Radio on a Map",
+    desc: "What FilRadio is, why it was made for Filipinos at home and abroad, how the station list is checked and kept accurate, and who runs it.",
+    body: crumbHtml(trail) + aboutHtml(n), jsonld: { "@context": "https://schema.org", "@graph": [{ "@type": "AboutPage", name: "About FilRadio", url: `${SITE}/about/`, mainEntity: org }, crumbs(trail)] } }));
+  trail = [["FilRadio", "/"], ["Contact", "/contact/"]];
+  write("contact", page({ url: "/contact/", title: "Contact FilRadio",
+    desc: "How to reach FilRadio: report a station that will not play, fix wrong details, add or remove a station, or ask about the widget and partnerships.",
+    body: crumbHtml(trail) + contactHtml(), jsonld: { "@context": "https://schema.org", "@graph": [{ "@type": "ContactPage", name: "Contact FilRadio", url: `${SITE}/contact/`, mainEntity: org }, crumbs(trail)] } }));
+  const fmtDate = (d) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  for (const g of GUIDES) {
+    const url = `/guides/${g.slug}/`;
+    infoPages.push(url);
+    trail = [["FilRadio", "/"], ["Guides", "/guides/"], [g.title, url]];
+    const others = GUIDES.filter((x) => x !== g);
+    const body = `${crumbHtml(trail)}
+<article>
+<h1>${esc(g.title)}</h1>
+<p class="updated">Updated ${fmtDate(g.updated)} · FilRadio guides</p>
+${g.html}
+</article>
+<h2>More guides</h2><ul class="list">${others.map((x) => `<li><a href="/guides/${x.slug}/"><b>${esc(x.title)}</b><span>${esc(x.short)}</span></a></li>`).join("")}</ul>`;
+    write(`guides/${g.slug}`, page({ url, title: `${g.title} | FilRadio`, desc: g.desc, body,
+      jsonld: { "@context": "https://schema.org", "@graph": [{ "@type": "Article", headline: g.title, description: g.desc, url: SITE + url,
+        datePublished: g.updated, dateModified: g.updated, author: { "@type": "Organization", name: "FilRadio", url: SITE }, publisher: org }, crumbs(trail)] } }));
+  }
+  trail = [["FilRadio", "/"], ["Guides", "/guides/"]];
+  write("guides", page({ url: "/guides/", title: "Philippine Radio Guides | FilRadio",
+    desc: "Guides to Philippine radio: listening from abroad, AM vs FM vs online stations, call signs and networks, and fixing stations that will not play.",
+    body: `${crumbHtml(trail)}
+<h1>Philippine radio guides</h1>
+<p class="lead">Practical help for listening to Philippine radio, at home or abroad.</p>
+<ul class="list">${GUIDES.map((g) => `<li><a href="/guides/${g.slug}/"><b>${esc(g.title)}</b><span>${esc(g.short)}</span></a></li>`).join("")}</ul>`,
+    jsonld: { "@context": "https://schema.org", "@graph": [{ "@type": "CollectionPage", name: "Philippine radio guides", url: `${SITE}/guides/` }, crumbs(trail)] } }));
+}
+
 // ----- /sitemap.html: every station FilRadio lists (with or without its own page), searchable, plus the site's pages -----
 {
   const all = [...byKey.values()].filter((st) => st.playable)
@@ -342,7 +419,8 @@ for (const g of GAMES) {
 <h2>More pages</h2>
 <ul class="cities">
 <li><a href="/">Radio map</a></li><li><a href="/stations/">Stations by city</a></li><li><a href="/games/">Free games</a></li>
-<li><a href="/add-station.html">Add your station</a></li><li><a href="/privacy.html">Privacy</a></li>
+<li><a href="/guides/">Guides</a></li>${GUIDES.map((g) => `<li><a href="/guides/${g.slug}/">${esc(g.title)}</a></li>`).join("")}
+<li><a href="/add-station.html">Add your station</a></li><li><a href="/about/">About</a></li><li><a href="/contact/">Contact</a></li><li><a href="/privacy.html">Privacy</a></li>
 </ul>
 <h2>Cities and provinces</h2><ul class="cities">${[...cities].sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<li><a href="/city/${c.slug}/">${esc(c.name)}</a></li>`).join("")}</ul>
 <script>(function(){var q=document.getElementById("q"),li=[].slice.call(document.querySelectorAll("#all li")),n=document.getElementById("n"),none=document.getElementById("none");
@@ -357,10 +435,10 @@ n.textContent=t.length?c+" of "+li.length+" stations match":"";none.hidden=c>0}q
 
 // ----- Sitemap: keep the site's own pages, add these -----
 const smPath = path.join(DIST, "sitemap.xml");
-let sm = fs.readFileSync(smPath, "utf8").replace(/\s*<url>\s*<loc>https:\/\/filradio\.xyz\/(station\/|city\/|stations\/|games\/|sitemap\.html)[\s\S]*?<\/url>/g, "");
+let sm = fs.readFileSync(smPath, "utf8").replace(/\s*<url>\s*<loc>https:\/\/filradio\.xyz\/(station\/|city\/|stations\/|games\/|guides\/|about\/|contact\/|sitemap\.html)[\s\S]*?<\/url>/g, "");
 const entry = (u, pri) => `  <url>\n    <loc>${SITE}${u}</loc>\n    <lastmod>${TODAY}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>${pri}</priority>\n  </url>\n`;
-const extra = gamePages.map((u) => entry(u, u === "/games/" ? "0.7" : "0.6")).join("") + entry("/stations/", "0.8") + entry("/sitemap.html", "0.7") + cities.map((c) => entry(`/city/${c.slug}/`, "0.7")).join("") + stations.map((s) => entry(`/station/${s.slug}/`, "0.6")).join("");
+const extra = infoPages.map((u) => entry(u, u === "/guides/" || u === "/about/" ? "0.8" : "0.7")).join("") + gamePages.map((u) => entry(u, u === "/games/" ? "0.7" : "0.6")).join("") + entry("/stations/", "0.8") + entry("/sitemap.html", "0.7") + cities.filter((c) => c.indexed).map((c) => entry(`/city/${c.slug}/`, "0.7")).join("") + stations.filter((s) => s.indexed).map((s) => entry(`/station/${s.slug}/`, "0.6")).join("");
 sm = sm.replace("</urlset>", extra + "</urlset>");
 fs.writeFileSync(smPath, sm);
 
-console.log(`SEO pages: ${stations.length} stations, ${cities.length} cities, ${GAMES.length} games, hubs; sitemap ${(sm.match(/<loc>/g) || []).length} URLs`);
+console.log(`SEO pages: ${stations.length} stations (${stations.filter((s) => s.indexed).length} indexed), ${cities.length} cities (${cities.filter((c) => c.indexed).length} indexed), ${GUIDES.length} guides, ${GAMES.length} games, hubs; sitemap ${(sm.match(/<loc>/g) || []).length} URLs`);
