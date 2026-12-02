@@ -10,8 +10,7 @@ const ORIGINS = ["https://filradio.xyz", "https://www.filradio.xyz", "http://loc
 const LIMITS = {
   maxLen: 200,             // characters per message
   nameLen: 20,
-  history: 50,             // messages a newcomer sees
-  maxAgeMs: 6 * 3600e3,    // messages auto-delete after 6 hours
+  history: 50,             // the room keeps only the latest 50 messages; older ones are deleted
   gapMs: 4000,             // 1 message every 4 s per person
   perMin: 8,               // and at most 8 per minute
   socketsPerIp: 2,
@@ -581,9 +580,9 @@ export class ChatRoom extends DurableObject {
     if (next) await this.armAlarm(next);
   }
 
+  // Rolling history: keep the newest 50, the 51st oldest is dropped.
   prune() {
-    const cut = Date.now() - LIMITS.maxAgeMs;
-    this.msgs = this.msgs.filter((x) => x.ts > cut).slice(-LIMITS.history);
+    this.msgs = this.msgs.slice(-LIMITS.history);
   }
 
   broadcast(obj) {

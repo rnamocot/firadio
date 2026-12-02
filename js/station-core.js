@@ -19,6 +19,7 @@
 
   // FM / AM / Online from name + tags (the directory has no band field).
   function classify(name, tags) {
+    if (/\bonline only\b/i.test(tags)) return { band: "Online", num: null }; // hand-added web stations with a number in the name
     const text = `${name} ${tags}`;
     const dec = text.match(/\b(8[7-9]|9\d|10[0-8])[.,]\d\b/);
     if (dec) { const n = +dec[0].replace(",", "."); return { band: "FM", num: n }; }

@@ -75,6 +75,7 @@
 
   // ---------- Band detection (same rules as js/app.js) ----------
   function classify(name, tags) {
+    if (/\bonline only\b/i.test(tags)) return { band: "Online", num: null }; // hand-added web stations with a number in the name
     const text = `${name} ${tags}`;
     const dec = text.match(/\b(8[7-9]|9\d|10[0-8])[.,]\d\b/);
     if (dec) return { band: "FM", num: +dec[0].replace(",", ".") };

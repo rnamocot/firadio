@@ -1,5 +1,5 @@
 {
-  "_help": "Stations you add by hand (from add-station.html requests). Copy _example into stations, fill it in, then run: python tools/update_stations.py --extras-only  (or a full update). id must be unique, lowercase letters/numbers/dashes. lat/lng are optional: without them the city/province places the pin when the app knows the place. added is the date you list it (YYYY-MM-DD); it puts the station under the New filter for 60 days. name should include the frequency (e.g. 97.3 or 666) so the app files it under FM or AM. Optional \"replaces\": a list of old directory names for the same station; those listings are dropped.",
+  "_help": "Stations you add by hand (from add-station.html requests). Copy _example into stations, fill it in, then run: python tools/update_stations.py --extras-only  (or a full update). id must be unique, lowercase letters/numbers/dashes. lat/lng are optional: without them the city/province places the pin when the app knows the place. added is the date you list it (YYYY-MM-DD); it puts the station under the New filter for 60 days. name should include the frequency (e.g. 97.3 or 666) so the app files it under FM or AM; add the tag \"online only\" for a web station whose name has a number (e.g. Radio 925). Optional \"replaces\": a list of old directory names for the same station; those listings are dropped.",
   "_example": {
     "id": "radyo-bandera-iloilo",
     "name": "Radyo Bandera 97.3 Iloilo",
@@ -4561,6 +4561,90 @@
       "city": "Cagayan de Oro",
       "province": "",
       "added": "2026-11-18"
+    },
+    {
+      "id": "radio-143",
+      "name": "Radio 143",
+      "stream": "https://3-144-96-209.sslip.io/radio143.mp3",
+      "website": "https://tambayan.app/radio",
+      "logo": "",
+      "tags": "opm,community,dedications,ofw,tagalog,english,online only",
+      "bitrate": 128,
+      "city": "Socorro",
+      "province": "Oriental Mindoro",
+      "lat": 13.0569,
+      "lng": 121.4158,
+      "added": "2026-12-02"
+    },
+    {
+      "id": "ofw-live",
+      "name": "OFW Live",
+      "stream": "https://3-144-96-209.sslip.io/ofw.mp3",
+      "website": "https://tambayan.app",
+      "logo": "",
+      "tags": "ofw,dedications,opm,tagalog,english",
+      "bitrate": 128,
+      "city": "Socorro",
+      "province": "Oriental Mindoro",
+      "lat": 13.0569,
+      "lng": 121.4158,
+      "added": "2026-12-02"
+    },
+    {
+      "id": "radio-925",
+      "name": "Radio 925",
+      "stream": "https://3-144-96-209.sslip.io/radio925.mp3",
+      "website": "https://theopenhouse.world",
+      "logo": "",
+      "tags": "talk,stories,english,online only",
+      "bitrate": 128,
+      "city": "Socorro",
+      "province": "Oriental Mindoro",
+      "lat": 13.0569,
+      "lng": 121.4158,
+      "added": "2026-12-02"
+    },
+    {
+      "id": "level-up",
+      "name": "Level Up",
+      "stream": "https://3-144-96-209.sslip.io/levelup.mp3",
+      "website": "https://theopenhouse.world",
+      "logo": "",
+      "tags": "talk,education,self-growth,english",
+      "bitrate": 128,
+      "city": "Socorro",
+      "province": "Oriental Mindoro",
+      "lat": 13.0569,
+      "lng": 121.4158,
+      "added": "2026-12-02"
+    },
+    {
+      "id": "paskong-pinoy-radio",
+      "name": "Paskong Pinoy Radio",
+      "stream": "https://77-216-152-19.sslip.io/listen/paskong_pinoy/radio.mp3",
+      "website": "https://tambayan.app",
+      "logo": "",
+      "tags": "christmas,opm,tagalog",
+      "bitrate": 192,
+      "city": "Socorro",
+      "province": "Oriental Mindoro",
+      "lat": 13.0569,
+      "lng": 121.4158,
+      "added": "2026-12-02"
+    },
+    {
+      "id": "maiku-995-fm-nabua",
+      "name": "Maiku 99.5 FM",
+      "stream": "https://maikuserver.devcoderz.site/;",
+      "website": "",
+      "logo": "",
+      "tags": "opm,80s,jazz,pop,hits,online only",
+      "city": "Nabua",
+      "province": "Camarines Sur",
+      "lat": 13.4076,
+      "lng": 123.3734,
+      "bitrate": 320,
+      "added": "2026-12-02"
     }
   ]
 }
